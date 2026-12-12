@@ -34,6 +34,7 @@ module V1
       user = User.new(account_create_params)
       user.password = DEFAULT_PASSWORD
       user.password_confirmation = DEFAULT_PASSWORD
+      user.must_change_password = true
 
       if user.save
         render json: {

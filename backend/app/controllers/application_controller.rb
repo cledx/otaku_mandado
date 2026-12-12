@@ -9,6 +9,6 @@ class ApplicationController < ActionController::API
 
   # Minimal user shape returned by /me and the Devise session/registration endpoints.
   def user_json(user)
-    { id: user.id, email: user.email, role: user.role }
+    { id: user.id, email: user.email, role: user.role, must_change_password: user.must_change_password }
   end
 end

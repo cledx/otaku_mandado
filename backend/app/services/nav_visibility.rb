@@ -12,6 +12,7 @@ class NavVisibility
     upcoming = upcoming_sale_record
     {
       role: @user.role,
+      must_change_password: @user.must_change_password,
       current_sale: current.present?,
       current_sale_id: current&.id,
       upcoming_sale: upcoming.present?,

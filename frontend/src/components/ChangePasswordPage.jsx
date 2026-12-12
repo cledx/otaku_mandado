@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { changePassword, getAuthToken } from '../api'
+import { changePassword, fetchCurrentUser, getAuthToken } from '../api'
 import AdminToolTitle from './AdminToolTitle'
 import PageBackground from './layout/PageBackground'
 import Navbar from './navbar/Navbar'
@@ -11,20 +11,32 @@ const inputClass =
 
 /**
  * Change Password (`#change-password`) — any signed-in user can update their password.
- * Requires current password plus matching new password fields.
+ * Requires current password plus matching new password fields. Accounts created by
+ * an admin land here on first sign-in (`must_change_password`).
  */
 export default function ChangePasswordPage() {
-  const [signedIn, setSignedIn] = useState(() => Boolean(getAuthToken()))
+  const [signedIn] = useState(() => Boolean(getAuthToken()))
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [newPasswordConfirm, setNewPasswordConfirm] = useState('')
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [mustChange, setMustChange] = useState(false)
 
   useEffect(() => {
-    setSignedIn(Boolean(getAuthToken()))
-  }, [])
+    if (!signedIn) return
+
+    let cancelled = false
+    fetchCurrentUser()
+      .then((user) => {
+        if (!cancelled) setMustChange(Boolean(user?.must_change_password))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [signedIn])
 
   const resetFields = () => {
     setCurrentPassword('')
@@ -50,7 +62,8 @@ export default function ChangePasswordPage() {
     try {
       await changePassword(currentPassword, newPassword, newPasswordConfirm)
       resetFields()
-      setSuccess('Password updated successfully.')
+      setMustChange(false)
+      setSuccess('Password updated. You have been signed out on all other devices.')
     } catch (e) {
       setError(e.message || 'Could not change password.')
     } finally {
@@ -82,6 +95,16 @@ export default function ChangePasswordPage() {
             </p>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              {mustChange ? (
+                <p
+                  className="rounded-lg border border-brand-thistle/50 bg-brand-alabaster/70 px-3 py-2 text-center text-sm text-brand-shadow/80"
+                  role="status"
+                >
+                  Your account was created with a temporary password. Choose a new one to
+                  continue.
+                </p>
+              ) : null}
+
               <label className="block">
                 <span className="mb-1.5 block text-sm font-medium text-brand-shadow">
                   Current Password

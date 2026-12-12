@@ -18,15 +18,28 @@ module Users
     end
 
     # PATCH /users — change password (requires current_password). Any signed-in role.
+    # Rotates the user's jti, which revokes every token issued before the change
+    # (all other devices are signed out). The caller gets a fresh token in the
+    # Authorization header so this browser stays signed in.
     def update
       self.resource = current_user
       unless resource
         return render json: { error: "Not signed in" }, status: :unauthorized
       end
 
-      if resource.update_with_password(account_update_params)
-        # Keep the session; bypass_sign_in avoids requiring a fresh password check mid-request.
-        bypass_sign_in(resource, scope: resource_name)
+      params_for_update = account_update_params
+      if params_for_update[:password].present? && params_for_update[:password] == params_for_update[:current_password]
+        return render json: { errors: { password: [ "must be different from your current password" ] } },
+                      status: :unprocessable_entity
+      end
+
+      # Saved together with the new password; nothing changes if the update fails.
+      resource.jti = User.generate_jti
+      resource.must_change_password = false
+
+      if resource.update_with_password(params_for_update)
+        token, _payload = Warden::JWTAuth::UserEncoder.new.call(resource, resource_name, nil)
+        response.set_header("Authorization", "Bearer #{token}")
         render json: { data: user_json(resource) }, status: :ok
       else
         render json: { errors: resource.errors.messages }, status: :unprocessable_entity

@@ -102,7 +102,8 @@ export default function CreateNewUserPage() {
                 <span className="font-mono font-semibold text-brand-shadow">
                   {DEFAULT_PASSWORD}
                 </span>
-                . Share it with the user so they can sign in and change it.
+                . Share it with the user; they&apos;ll be asked to change it the first time
+                they sign in.
               </p>
 
               <label className="block">

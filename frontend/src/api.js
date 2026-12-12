@@ -299,6 +299,7 @@ export function register(email, password, passwordConfirmation) {
 /**
  * Changes the signed-in user's password. Requires the current password plus a
  * matching new password / confirmation pair (Devise `update_with_password`).
+ * The server signs out every other session and returns a fresh token for this one.
  */
 export async function changePassword(currentPassword, password, passwordConfirmation) {
   const token = getAuthToken()
@@ -323,6 +324,8 @@ export async function changePassword(currentPassword, password, passwordConfirma
   if (!res.ok) {
     throw new Error(parseAuthError(body, 'Could not change password'))
   }
+  const newToken = res.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
+  if (newToken) setAuthToken(newToken)
   return body.data ?? body
 }
 
