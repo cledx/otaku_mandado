@@ -75,7 +75,7 @@ class ItemTest < ActiveSupport::TestCase
   end
 
   test "move_to_shop! reassigns item onto the Shop sale" do
-    shop = Sale.create!(name: Sale::SHOP_NAME)
+    shop = Sale.create!(name: Sale::SHOP_NAME, shop: true)
     item = @sale.items.create!(name: "Figure", status: "available", image: [])
 
     item.move_to_shop!
@@ -84,7 +84,7 @@ class ItemTest < ActiveSupport::TestCase
   end
 
   test "move_to_shop! raises when item is already in the shop" do
-    shop = Sale.create!(name: Sale::SHOP_NAME)
+    shop = Sale.create!(name: Sale::SHOP_NAME, shop: true)
     item = shop.items.create!(name: "Figure", status: "available", image: [])
 
     assert_raises(Item::AlreadyInShopError) { item.move_to_shop! }

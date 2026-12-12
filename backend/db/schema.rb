@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_020000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_040000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -35,7 +35,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_020000) do
     t.string "name"
     t.decimal "price", precision: 12, scale: 2
     t.bigint "sale_id", null: false
-    t.string "status", default: "reserved", null: false
+    t.string "status", default: "available", null: false
     t.datetime "updated_at", null: false
     t.index ["deleted_at"], name: "index_items_on_deleted_at"
     t.index ["sale_id"], name: "index_items_on_sale_id"
@@ -65,9 +65,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_020000) do
     t.datetime "deleted_at"
     t.float "duration"
     t.string "name"
+    t.boolean "shop", default: false, null: false
     t.datetime "start_time"
     t.datetime "updated_at", null: false
     t.index ["deleted_at"], name: "index_sales_on_deleted_at"
+    t.index ["shop"], name: "index_sales_on_single_kept_shop", unique: true, where: "(shop AND (deleted_at IS NULL))"
   end
 
   create_table "users", force: :cascade do |t|

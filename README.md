@@ -43,7 +43,7 @@ The two run side-by-side in development via the root [`Procfile`](Procfile).
 ## Highlights
 
 - **Timed drops ("mandados")**: each `Sale` has a `start_time` + `duration` (hours). The landing page shows a live countdown driven by the server-reported `phase` (`before` / `during` / `after`).
-- **Persistent Shop**: a single `Sale` named `"Shop"` (see `Sale::SHOP_NAME`) backs the always-on catalog featured in the landing carousel.
+- **Persistent Shop**: a single `Sale` flagged `shop: true` (at most one, enforced by a partial unique index; it can be renamed but not deleted) backs the always-on catalog featured in the landing carousel.
 - **Reservation-style orders**: placing an order flips an item from `available` → `reserved`; cancelling it flips it back if no other kept order holds it.
 - **Order grouping**: a client's pending orders share one human-readable `order_number` (`ORD-DDMMYY-{user_id}-{id}`) so a single checkout groups multiple line items.
 - **Auto-translated, auto-filled items**: admins drop images into a Cloudinary upload widget, and the server uses Anthropic Claude (via `ruby_llm`) to populate `name`, `brand`, and a Spanish `description`.
@@ -227,7 +227,7 @@ bin/rails db:seed
 The seed creates:
 
 - One timed `Sale` named `"Seed Sale"` starting 2 days from now, duration 3 hours, with 45 items.
-- One persistent `Sale` named `"Shop"` with 12 items (a mix of available / reserved / purchased statuses).
+- One persistent `Sale` flagged `shop: true` (named `"Shop"`) with 12 items (a mix of available / reserved / purchased statuses).
 - Four users (see below).
 
 ### 4. Run both services
@@ -320,7 +320,7 @@ User (1) ── (n) Order (n) ── (1) Item (n) ── (1) Sale
 | Table  | Key fields                                                                                          |
 | ------ | --------------------------------------------------------------------------------------------------- |
 | users  | `email`, `encrypted_password`, `jti` (JWT revocation), `role` (`admin` / `client`), `must_change_password`, `total_spent` (decimal MXN) |
-| sales  | `name`, `start_time`, `duration` (hours), `deleted_at`                                              |
+| sales  | `name`, `shop` (permanent catalog flag), `start_time`, `duration` (hours), `deleted_at`             |
 | items  | `sale_id`, `name`, `brand`, `description`, `price` (JPY, decimal), `mx_price` (MXN, decimal), `status`, `image` jsonb, `deleted_at` |
 | orders | `user_id`, `item_id`, `order_number`, `status`, `coupon_code_id`, `paid_amount` (decimal MXN), `deleted_at` |
 

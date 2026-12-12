@@ -61,6 +61,21 @@ class AdminAuthorizationTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "admin cannot delete the shop" do
+    shop = Sale.create!(name: Sale::SHOP_NAME, shop: true)
+
+    delete "/v1/sales/#{shop.id}", headers: auth_headers(@admin)
+    assert_response :unprocessable_entity
+    assert shop.reload.kept?
+  end
+
+  test "sale create ignores a shop flag in params" do
+    post "/v1/sales", params: { sale: { name: "Sneaky", shop: true, start_time: Time.current, duration: 1 } }.to_json,
+                      headers: auth_headers(@admin)
+    assert_response :created
+    assert_not Sale.find(json_body.dig("data", "id")).shop?
+  end
+
   test "requests without a token get 401" do
     get "/v1/sales/#{@sale.id}", headers: { "Accept" => "application/json" }
     assert_response :unauthorized

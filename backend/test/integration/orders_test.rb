@@ -55,7 +55,7 @@ class OrdersTest < ActionDispatch::IntegrationTest
   end
 
   test "client can reserve a shop item" do
-    shop = Sale.create!(name: Sale::SHOP_NAME)
+    shop = Sale.create!(name: Sale::SHOP_NAME, shop: true)
     item = shop.items.create!(name: "Figure", status: "available", image: [])
 
     reserve(item, as: @client)

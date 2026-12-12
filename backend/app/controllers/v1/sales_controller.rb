@@ -34,6 +34,8 @@ module V1
     def destroy
       @sale.soft_discard!
       render json: { data: @sale.reload.to_api_hash(include_items: true) }
+    rescue ActiveRecord::RecordInvalid => e
+      render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
     end
 
     private

@@ -44,8 +44,7 @@ end
 end
 
 # Persistent catalog (Browse Shop); items appear on the landing-page carousel.
-shop = Sale.find_or_initialize_by(name: Sale::SHOP_NAME)
-shop.save! if shop.new_record?
+shop = Sale.kept.find_or_create_by!(shop: true) { |s| s.name = Sale::SHOP_NAME }
 
 client_users = User.where(role: "client").to_a
 
