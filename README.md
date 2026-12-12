@@ -319,10 +319,10 @@ User (1) ── (n) Order (n) ── (1) Item (n) ── (1) Sale
 
 | Table  | Key fields                                                                                          |
 | ------ | --------------------------------------------------------------------------------------------------- |
-| users  | `email`, `encrypted_password`, `jti` (JWT revocation), `role` (`admin` / `client`), `total_spent`   |
+| users  | `email`, `encrypted_password`, `jti` (JWT revocation), `role` (`admin` / `client`), `must_change_password`, `total_spent` (decimal MXN) |
 | sales  | `name`, `start_time`, `duration` (hours), `deleted_at`                                              |
-| items  | `sale_id`, `name`, `brand`, `description`, `price` (JPY), `mx_price` (MXN), `status`, `image` jsonb, `deleted_at` |
-| orders | `user_id`, `item_id`, `order_number`, `status`, `deleted_at`                                        |
+| items  | `sale_id`, `name`, `brand`, `description`, `price` (JPY, decimal), `mx_price` (MXN, decimal), `status`, `image` jsonb, `deleted_at` |
+| orders | `user_id`, `item_id`, `order_number`, `status`, `coupon_code_id`, `paid_amount` (decimal MXN), `deleted_at` |
 
 - `Item::STATUSES = ["reserved", "purchased", "available"]`
 - `Order::STATUSES = ["pending", "payment fulfilled", "items purchased", "items sent", "items received"]`
@@ -347,12 +347,14 @@ A `Sale` has `starts_at` / `ends_at` (computed from `start_time` + `duration`). 
 
 ### Reservation flow and order grouping
 
-- Creating an order requires a `kept` item and the signed-in user.
-- `Order#mark_item_reserved` (after-create) flips `available` → `reserved`. It deliberately leaves `purchased` alone.
+- Creating an order requires a `kept` item that `Item#reservable_by?` the signed-in user (status `available`, in the Shop or a live drop). The item row is locked while checking, so two users can't reserve the same item.
+- `Order#mark_item_reserved` (after-create, same transaction) flips `available` → `reserved`. It deliberately leaves `purchased` alone.
+- Only admins can change an order's `status`; clients can cancel their own orders.
 - A user cannot create a second active order on the same item (`no_duplicate_active_order_for_user_item`).
-- All of a user's `pending` orders share one `order_number`. New orders inherit the existing pending number; after the row is persisted, `finalize_order_number` rewrites `TMP-…` to `ORD-{DDMMYY}-{user_id}-{id}` (the date comes from the sale's `start_time`).
+- All of a user's `pending` orders share one `order_number`. New orders inherit the existing pending number; a new line also inherits the group's coupon. After the row is persisted, `finalize_order_number` rewrites `TMP-…` to `ORD-{DDMMYY}-{user_id}-{id}` (the date comes from the sale's `start_time`).
 - Soft-discarding a kept order (`DELETE /v1/orders/:id`) releases the item back to `available` if no other kept order holds it.
-- When an admin flips an order to `payment fulfilled`, `Order#credit_user_total_spent` atomically increments `users.total_spent` by the item's `mx_price`. This drives the `total_spent` column on the View Accounts page.
+- Coupons can only be applied while every line of the order is `pending`. `Order#line_total` is the item's `mx_price` after the coupon, rounded to cents.
+- When a line first reaches a paid status (`payment fulfilled` or later), its `line_total` is saved as `paid_amount`; moving it back to `pending` clears it. `users.total_spent` is recalculated as the sum of `paid_amount` over the user's non-cancelled orders, so coupons count, re-marking a line never double-counts, and cancelling a paid line lowers it.
 
 ### Soft deletes
 

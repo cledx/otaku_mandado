@@ -73,7 +73,8 @@ module V1
     end
 
     # Client-only: attach a coupon to every kept line for the given order_number.
-    # Rejects if a coupon is already present, the code is unknown, or it has expired.
+    # Rejects if the order is past pending (already paid), a coupon is already
+    # present, the code is unknown, or it has expired.
     def apply_coupon
       if admin?
         return render json: { error: "forbidden" }, status: :forbidden
@@ -89,6 +90,11 @@ module V1
       lines = current_user.orders.kept.where(order_number: order_number).includes(:coupon_code, :item)
       if lines.empty?
         return render json: { error: "not_found" }, status: :not_found
+      end
+
+      unless lines.all? { |line| line.status == "pending" }
+        return render json: { errors: ["Coupons can only be applied before payment"] },
+                      status: :unprocessable_entity
       end
 
       if lines.any? { |line| line.coupon_code_id.present? }

@@ -117,6 +117,27 @@ class OrdersTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "coupon cannot be applied once the order is paid" do
+    reserve(@item, as: @client)
+    order = @client.orders.last
+    order.update!(status: "payment fulfilled")
+
+    post "/v1/orders/apply_coupon", params: { order_number: order.order_number, code: "SAVE10" }.to_json,
+                                    headers: auth_headers(@client)
+    assert_response :unprocessable_entity
+    assert_includes json_body["errors"], "Coupons can only be applied before payment"
+    assert_nil order.reload.coupon_code
+  end
+
+  test "orders and items serialize money as JSON numbers" do
+    reserve(@item, as: @client)
+
+    get "/v1/orders", headers: auth_headers(@client)
+    line = json_body["data"].first
+    assert_equal 500.0, line["line_total"]
+    assert_equal 500.0, line.dig("item", "mx_price")
+  end
+
   test "expired coupon is rejected" do
     coupon_codes(:two).update!(expiry: 1.day.ago)
     reserve(@item, as: @client)

@@ -109,9 +109,9 @@ export function applyOrderCoupon(orderNumber, code) {
 
 /**
  * Lists every registered account (admin only). Each entry includes `pending_orders`
- * (boolean), `pending_orders_count`, and `total_spent` (MXN, credited as orders
- * flip to "payment fulfilled") so the View Accounts page can flag users with
- * outstanding orders and surface their lifetime spend.
+ * (boolean), `pending_orders_count`, and `total_spent` (MXN: what the user's
+ * non-cancelled orders were charged, after coupons, once paid) so the View
+ * Accounts page can flag users with outstanding orders and surface their lifetime spend.
  */
 export function fetchAccounts() {
   return authFetch('/v1/accounts')

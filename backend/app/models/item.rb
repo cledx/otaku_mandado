@@ -63,14 +63,14 @@ class Item < ApplicationRecord
       brand: brand,
       image: image,
       image_urls: image_urls,
-      mx_price: mx_price,
+      mx_price: mx_price&.to_f,
       description: description,
       status: status,
       deleted_at: deleted_at,
       created_at: created_at,
       updated_at: updated_at
     }
-    h[:price] = price if include_price
+    h[:price] = price&.to_f if include_price
     h
   end
 

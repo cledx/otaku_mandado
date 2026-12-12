@@ -13,6 +13,9 @@ class Order < ApplicationRecord
     "items received"
   ].freeze
 
+  # Statuses at or after payment; lines in these count toward user.total_spent.
+  PAID_STATUSES = (STATUSES - [ "pending" ]).freeze
+
   belongs_to :user
   belongs_to :item
   belongs_to :coupon_code, optional: true
@@ -21,7 +24,8 @@ class Order < ApplicationRecord
   after_create :finalize_order_number
   after_create :mark_item_reserved
   after_update_commit :free_item_if_discarded
-  after_update_commit :credit_user_total_spent
+  before_save :snapshot_paid_amount, if: :will_save_change_to_status?
+  after_save :refresh_user_total_spent, if: -> { saved_change_to_paid_amount? || saved_change_to_deleted_at? }
 
   validates :status, inclusion: { in: STATUSES }
   validates :order_number, presence: true
@@ -37,7 +41,9 @@ class Order < ApplicationRecord
       deleted_at: deleted_at,
       created_at: created_at,
       updated_at: updated_at,
-      coupon_code: coupon_code&.kept? ? coupon_code.to_api_hash : nil
+      coupon_code: active_coupon&.to_api_hash,
+      line_total: line_total&.to_f,
+      paid_amount: paid_amount&.to_f
     }
     h[:item] = item&.to_api_hash if include_item
     h[:user] = { id: user.id, email: user.email } if include_user && user
@@ -45,7 +51,40 @@ class Order < ApplicationRecord
     h
   end
 
+  # MXN price of this line after its coupon, rounded to cents. nil when the item has no price.
+  def line_total
+    price = item&.mx_price
+    return nil if price.nil?
+
+    discount = active_coupon&.discount || 0
+    (price.to_d * (100 - discount) / 100).round(2)
+  end
+
+  def paid?
+    PAID_STATUSES.include?(status)
+  end
+
   private
+
+  # A soft-deleted coupon no longer discounts or shows on the order.
+  def active_coupon
+    coupon_code if coupon_code&.kept?
+  end
+
+  # Record what the line was charged when it first reaches a paid status, so a
+  # later price or coupon change doesn't rewrite history. Moving back to
+  # pending clears it (and so removes it from total_spent).
+  def snapshot_paid_amount
+    if paid?
+      self.paid_amount ||= line_total
+    else
+      self.paid_amount = nil
+    end
+  end
+
+  def refresh_user_total_spent
+    User.recalculate_total_spent!(user_id)
+  end
 
   # Reserve the item the moment an order is placed so it can't be re-reserved.
   # Runs inside the create transaction so it happens under the caller's item lock.
@@ -68,24 +107,6 @@ class Order < ApplicationRecord
     item.update_columns(status: "available", updated_at: Time.current)
   end
 
-  # Credit this line's MXN cost to the user's running total the moment an
-  # admin flips it to "payment fulfilled". Fires on every transition into
-  # that status, so re-marking a previously-fulfilled line will re-credit;
-  # that's the literal "whenever it's marked Payment Fulfilled" behavior.
-  # update_all keeps the increment atomic across concurrent line updates
-  # (the View Orders page can bulk-update an entire order in parallel).
-  def credit_user_total_spent
-    return unless saved_change_to_status?
-    return unless status == "payment fulfilled"
-    return if user_id.blank?
-
-    amount = item&.mx_price.to_f
-    return if amount.zero?
-
-    User.where(id: user_id)
-        .update_all(["total_spent = COALESCE(total_spent, 0) + ?", amount])
-  end
-
   def no_duplicate_active_order_for_user_item
     return if user_id.blank? || item_id.blank?
 
@@ -98,12 +119,14 @@ class Order < ApplicationRecord
 
   # TMP-* placeholder until after_create; then replaced with ORD-{date}-{user_id}-{id}.
   # Reuses an existing pending order_number so one checkout groups multiple line items.
+  # A line joining a group that already has a coupon gets the same coupon.
   def assign_order_number
     return if order_number.present?
 
     shared = existing_pending_order_for_user
     if shared && !shared.order_number.start_with?("TMP-")
       self.order_number = shared.order_number
+      self.coupon_code ||= shared.coupon_code
       return
     end
 
