@@ -110,11 +110,7 @@ class Sale < ApplicationRecord
 
   def self.next_for_landing
     sales = timed_drops.order(:start_time, :id).to_a
-    active = sales.find do |sale|
-      sa = sale.starts_at
-      ea = sale.ends_at
-      sa && ea && Time.current >= sa && Time.current < ea
-    end
+    active = sales.find { |sale| active_now?(sale) }
     return active if active
 
     threshold = 5.hours.ago

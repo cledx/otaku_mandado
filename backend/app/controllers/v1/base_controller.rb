@@ -9,6 +9,17 @@ module V1
 
     private
 
+    def admin?
+      current_user&.role == "admin"
+    end
+
+    # Use as a before_action on admin-only controllers or actions.
+    def require_admin!
+      return if admin?
+
+      render json: { error: "forbidden" }, status: :forbidden
+    end
+
     def render_not_found
       render json: { error: "not_found" }, status: :not_found
     end

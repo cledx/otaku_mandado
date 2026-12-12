@@ -11,7 +11,7 @@ class Order < ApplicationRecord
     "items purchased",
     "items sent",
     "items received"
-  ]
+  ].freeze
 
   belongs_to :user
   belongs_to :item
@@ -19,7 +19,7 @@ class Order < ApplicationRecord
 
   before_validation :assign_order_number, on: :create
   after_create :finalize_order_number
-  after_create_commit :mark_item_reserved
+  after_create :mark_item_reserved
   after_update_commit :free_item_if_discarded
   after_update_commit :credit_user_total_spent
 
@@ -48,6 +48,7 @@ class Order < ApplicationRecord
   private
 
   # Reserve the item the moment an order is placed so it can't be re-reserved.
+  # Runs inside the create transaction so it happens under the caller's item lock.
   # Leaves "purchased" untouched; only flips "available" to "reserved".
   def mark_item_reserved
     return unless item&.status == "available"

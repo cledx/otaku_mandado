@@ -54,11 +54,5 @@ module V1
     def account_create_params
       params.require(:account).permit(:email, :role)
     end
-
-    def require_admin!
-      return if current_user&.role == "admin"
-
-      render json: { error: "forbidden" }, status: :forbidden
-    end
   end
 end

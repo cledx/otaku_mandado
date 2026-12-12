@@ -24,11 +24,5 @@ module Users
         render json: { error: "Not signed in" }, status: :unauthorized
       end
     end
-
-    private
-
-    def user_json(user)
-      { id: user.id, email: user.email, role: user.role }
-    end
   end
 end

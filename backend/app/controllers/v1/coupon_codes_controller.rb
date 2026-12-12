@@ -42,11 +42,5 @@ module V1
     def coupon_code_params
       params.require(:coupon_code).permit(:code, :discount, :expiry)
     end
-
-    def require_admin!
-      return if current_user&.role == "admin"
-
-      render json: { error: "forbidden" }, status: :forbidden
-    end
   end
 end

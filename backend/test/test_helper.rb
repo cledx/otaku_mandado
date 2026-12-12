@@ -2,6 +2,7 @@
 ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
+require "devise/jwt/test_helpers"
 
 module ActiveSupport
   class TestCase
@@ -18,6 +19,24 @@ module ActiveSupport
       yield
     ensure
       singleton.define_method(:convert_yen, original)
+    end
+  end
+end
+
+module ActionDispatch
+  class IntegrationTest
+    # JSON + Bearer JWT headers for the given user, as the SPA sends them.
+    def auth_headers(user)
+      headers = { "Accept" => "application/json", "Content-Type" => "application/json" }
+      Devise::JWT::TestHelpers.auth_headers(headers, user)
+    end
+
+    def create_user(role: "client", email: "#{role}-#{SecureRandom.hex(4)}@example.com")
+      User.create!(email: email, password: "password123", role: role)
+    end
+
+    def json_body
+      JSON.parse(response.body)
     end
   end
 end

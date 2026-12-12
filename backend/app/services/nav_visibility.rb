@@ -33,12 +33,4 @@ class NavVisibility
 
     Sale.next_scheduled
   end
-
-  def current_sale?
-    current_sale_record.present?
-  end
-
-  def upcoming_sale?
-    upcoming_sale_record.present?
-  end
 end

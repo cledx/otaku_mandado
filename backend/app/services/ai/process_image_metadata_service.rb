@@ -14,11 +14,7 @@ module Ai
       string :error_message, description: "The error message if there was an error processing the image or N/A if no error"
     end
 
-    Result = Struct.new(:items, :errors, keyword_init: true) do
-      def success?
-        errors.blank?
-      end
-    end
+    Result = Struct.new(:items, :errors, keyword_init: true)
 
     def initialize(sale:, metadata:)
       @sale = sale

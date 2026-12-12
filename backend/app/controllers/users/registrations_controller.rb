@@ -38,9 +38,5 @@ module Users
     def account_update_params
       params.require(:user).permit(:current_password, :password, :password_confirmation)
     end
-
-    def user_json(user)
-      { id: user.id, email: user.email, role: user.role }
-    end
   end
 end
