@@ -466,6 +466,7 @@ bin/kamal deploy   # subsequent deploys
 Required production environment variables (in addition to the dev `.env`):
 
 - `RAILS_MASTER_KEY` (matches `backend/config/master.key`)
+- `DEVISE_JWT_SECRET_KEY` (signs login tokens; generate with `bin/rails secret`). Production refuses to boot without it. Changing it signs everyone out.
 - `BACKEND_DATABASE_PASSWORD`
 - `ANTHROPIC_API_KEY`
 - `CLOUDINARY_URL`
@@ -480,6 +481,19 @@ npm run preview   # local preview of the built bundle
 ```
 
 `VITE_API_URL` must point at the deployed backend.
+
+### Heroku (current production)
+
+Both apps deploy from this one repo using the [monorepo buildpack](https://github.com/lstoll/heroku-buildpack-monorepo): `APP_BASE` is `backend` on `otaku-mx-backend` and `frontend` on `otaku-mx-frontend`.
+
+```bash
+git push heroku-backend <branch>:master
+git push heroku-frontend <branch>:master
+```
+
+`backend/Procfile` declares a `release: bin/rails db:migrate` phase, so migrations run on every backend deploy before the new release goes live. If a migration (or boot) fails, Heroku keeps the previous release running.
+
+Backend config vars: `DEVISE_JWT_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CLOUDINARY_URL`, `FRONTEND_ORIGINS` (plus `DATABASE_URL` from the Postgres add-on).
 
 ---
 

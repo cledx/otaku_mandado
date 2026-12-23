@@ -24,7 +24,7 @@ Devise.setup do |config|
   # Configure the e-mail address which will be shown in Devise::Mailer,
   # note that it will be overwritten if you use your own mailer class
   # with default "from" parameter.
-  config.mailer_sender = 'please-change-me-at-config-initializers-devise@example.com'
+  config.mailer_sender = "please-change-me-at-config-initializers-devise@example.com"
 
   # Configure the class responsible to send e-mails.
   # config.mailer = 'Devise::Mailer'
@@ -36,7 +36,7 @@ Devise.setup do |config|
   # Load and configure the ORM. Supports :active_record (default) and
   # :mongoid (bson_ext recommended) by default. Other ORMs may be
   # available as additional gems.
-  require 'devise/orm/active_record'
+  require "devise/orm/active_record"
 
   # ==> Configuration for any authentication mechanism
   # Configure which keys are used when authenticating a user. The default is
@@ -58,12 +58,12 @@ Devise.setup do |config|
   # Configure which authentication keys should be case-insensitive.
   # These keys will be downcased upon creating or modifying a user and when used
   # to authenticate or find a user. Default is :email.
-  config.case_insensitive_keys = [:email]
+  config.case_insensitive_keys = [ :email ]
 
   # Configure which authentication keys should have whitespace stripped.
   # These keys will have whitespace before and after removed upon creating or
   # modifying a user and when used to authenticate or find a user. Default is :email.
-  config.strip_whitespace_keys = [:email]
+  config.strip_whitespace_keys = [ :email ]
 
   # Tell if authentication through request.params is enabled. True by default.
   # It can be set to an array that will enable params authentication only for the
@@ -312,13 +312,25 @@ Devise.setup do |config|
   # config.sign_in_after_change_password = true
 
   # JWT secret and TTL; tokens returned on JSON sign-in/sign-up (Authorization header).
+  # Production must set DEVISE_JWT_SECRET_KEY (or credentials devise_jwt_secret_key):
+  # falling back to secret_key_base there would silently sign everyone out
+  # whenever that value changes. Development and test fall back for convenience.
+  # SECRET_KEY_BASE_DUMMY marks build-time boots (e.g. asset precompile).
+  jwt_secret = ENV["DEVISE_JWT_SECRET_KEY"].presence ||
+               Rails.application.credentials.dig(:devise_jwt_secret_key).presence
+  if jwt_secret.blank?
+    if Rails.env.production? && ENV["SECRET_KEY_BASE_DUMMY"].blank?
+      raise "DEVISE_JWT_SECRET_KEY is not set. Generate one with `bin/rails secret` and set it " \
+            "(on Heroku: heroku config:set DEVISE_JWT_SECRET_KEY=...)."
+    end
+    jwt_secret = Rails.application.secret_key_base
+  end
+
   config.jwt do |jwt|
-    jwt.secret = ENV["DEVISE_JWT_SECRET_KEY"].presence ||
-      Rails.application.credentials.dig(:devise_jwt_secret_key).presence ||
-      Rails.application.secret_key_base
+    jwt.secret = jwt_secret
     jwt.expiration_time = ENV.fetch("JWT_EXPIRATION_SECONDS", 86_400).to_i
   end
 end
 
 # Process JSON session/registration/sign-out for JWT dispatch and revocation (see devise-jwt README).
-Devise::JWT.config.request_formats = { user: [:json, nil] }
+Devise::JWT.config.request_formats = { user: [ :json, nil ] }
