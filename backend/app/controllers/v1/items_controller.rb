@@ -59,11 +59,11 @@ module V1
       @item.move_to_shop!
       render json: { data: @item.to_api_hash }
     rescue Item::AlreadyInShopError => e
-      render json: { errors: [e.message] }, status: :unprocessable_entity
+      render json: { errors: [ e.message ] }, status: :unprocessable_entity
     rescue ActiveRecord::RecordInvalid => e
       render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
     rescue ActiveRecord::RecordNotFound
-      render json: { errors: ["Shop catalog not found"] }, status: :unprocessable_entity
+      render json: { errors: [ "Shop catalog not found" ] }, status: :unprocessable_entity
     end
 
     private

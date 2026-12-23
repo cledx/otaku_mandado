@@ -26,16 +26,16 @@ TEXT
     brand: "Brand Name",
     description: SEED_ITEM_DESCRIPTION,
     price: 1000 + (i % 41) * 100,
-    image: [SEED_ITEM_IMAGE],
+    image: [ SEED_ITEM_IMAGE ],
     status: "available"
   )
 end
 
 [
-  ["MasterAdmin@admin.com", "admin"],
-  ["client1@example.com", "client"],
-  ["client2@example.com", "client"],
-  ["client3@example.com", "client"]
+  [ "MasterAdmin@admin.com", "admin" ],
+  [ "client1@example.com", "client" ],
+  [ "client2@example.com", "client" ],
+  [ "client3@example.com", "client" ]
 ].each do |email, role|
   user = User.find_or_initialize_by(email: email)
   user.password = "password" if user.new_record?
@@ -56,7 +56,7 @@ client_users = User.where(role: "client").to_a
     brand: "Brand Name",
     description: SEED_ITEM_DESCRIPTION,
     price: 2500 + (i % 17) * 150,
-    image: [SEED_ITEM_IMAGE],
+    image: [ SEED_ITEM_IMAGE ],
     status: "available"
   )
 

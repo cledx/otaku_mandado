@@ -4,8 +4,7 @@ module Ai
   # Creates items from Cloudinary public_ids, then fills name/brand/description via RubyLLM vision.
   # metadata: { public_ids: ["cloudinary/public_id", ...] } (symbol or string keys from JSON)
   class ProcessImageMetadataService
-
-    class ItemSchema < RubyLLM::Schema 
+    class ItemSchema < RubyLLM::Schema
       integer :id, description: "The id of the item"
       string :name, description: "The name of the item or N/A if not found"
       string :brand, description: "The brand of the item or N/A if not found"
@@ -34,7 +33,7 @@ module Ai
           brand: "",
           description: "",
           status: "available",
-          image: [public_id]
+          image: [ public_id ]
         )
         if item.save
           items << item
@@ -66,7 +65,7 @@ module Ai
         end
       end
 
-      return Result.new(items: items, errors: errors)
+      Result.new(items: items, errors: errors)
     end
 
     private
