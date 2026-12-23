@@ -67,7 +67,13 @@ module V1
       end
     end
 
+    # Clients may only cancel lines that are still pending; once an admin moves
+    # an order into payment/fulfillment, only an admin can cancel it.
     def destroy
+      if !admin? && @order.status != "pending"
+        return render json: { errors: [ "Only pending orders can be cancelled" ] }, status: :unprocessable_entity
+      end
+
       @order.soft_discard!
       render json: { data: @order.reload.to_api_hash(include_item: true) }
     end

@@ -94,6 +94,30 @@ class OrdersTest < ActionDispatch::IntegrationTest
     assert_equal "available", @item.reload.status
   end
 
+  test "client cannot cancel an order once it is paid" do
+    reserve(@item, as: @client)
+    order = @client.orders.last
+    order.update!(status: "payment fulfilled")
+
+    delete "/v1/orders/#{order.id}", headers: auth_headers(@client)
+    assert_response :unprocessable_entity
+    assert_includes json_body["errors"], "Only pending orders can be cancelled"
+    assert order.reload.kept?
+    assert_equal "reserved", @item.reload.status
+    assert_equal BigDecimal("500"), @client.reload.total_spent
+  end
+
+  test "admin can cancel a paid order" do
+    reserve(@item, as: @client)
+    order = @client.orders.last
+    order.update!(status: "items sent")
+
+    delete "/v1/orders/#{order.id}", headers: auth_headers(@admin)
+    assert_response :ok
+    assert order.reload.discarded?
+    assert_equal 0, @client.reload.total_spent
+  end
+
   test "client cannot see or cancel another client's order" do
     reserve(@item, as: @client)
     order = @client.orders.last
