@@ -4,7 +4,13 @@ import { login, register } from '../api'
 const inputClass =
   'w-full rounded-xl border border-brand-thistle/80 bg-brand-alabaster/90 px-4 py-2.5 text-sm text-brand-shadow outline-none transition placeholder:text-brand-shadow/40 focus:border-brand-dusty focus:ring-2 focus:ring-brand-dusty/25'
 
-export default function LoginModal({ open, onClose, onSuccess }) {
+// The dialog body mounts on open, so every open starts with fresh form state.
+export default function LoginModal({ open, ...props }) {
+  if (!open) return null
+  return <LoginDialog {...props} />
+}
+
+function LoginDialog({ onClose, onSuccess }) {
   const titleId = useId()
   const emailRef = useRef(null)
   const [mode, setMode] = useState('signin')
@@ -17,8 +23,6 @@ export default function LoginModal({ open, onClose, onSuccess }) {
   const isRegister = mode === 'register'
 
   useEffect(() => {
-    if (!open) return
-
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose()
     }
@@ -30,32 +34,13 @@ export default function LoginModal({ open, onClose, onSuccess }) {
       document.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = prevOverflow
     }
-  }, [open, onClose])
+  }, [onClose])
 
+  // Focus the email field on open and whenever sign-in/register mode switches.
   useEffect(() => {
-    if (!open) return
-    setError(null)
     const t = window.setTimeout(() => emailRef.current?.focus(), 0)
     return () => window.clearTimeout(t)
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    const t = window.setTimeout(() => emailRef.current?.focus(), 0)
-    return () => window.clearTimeout(t)
-  }, [mode, open])
-
-  useEffect(() => {
-    if (!open) {
-      setMode('signin')
-      setEmail('')
-      setPassword('')
-      setPasswordConfirmation('')
-      setError(null)
-    }
-  }, [open])
-
-  if (!open) return null
+  }, [mode])
 
   const resetForm = () => {
     setEmail('')

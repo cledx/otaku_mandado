@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   applyOrderCoupon,
   deleteOrder,
-  fetchNavContext,
   fetchOrders,
-  getAuthToken,
   updateOrderStatus,
 } from '../api'
+import useAuthRole from '../hooks/useAuthRole'
 import PageBackground from './layout/PageBackground'
 import Navbar from './navbar/Navbar'
 import OrderGroupCard from './orders/OrderGroupCard'
@@ -46,32 +45,11 @@ function groupByOrderNumber(orders) {
  */
 export default function OrdersPage({ mode = 'mine' }) {
   // 'loading' | 'guest' | 'client' | 'admin'
-  const [authState, setAuthState] = useState('loading')
+  const authState = useAuthRole()
   // null = still loading; [] = loaded empty; otherwise flat order-line list.
   const [orders, setOrders] = useState(null)
   const [loadError, setLoadError] = useState(null)
 
-  // Establish role before fetching orders (guests never hit the API).
-  useEffect(() => {
-    if (!getAuthToken()) {
-      setAuthState('guest')
-      return
-    }
-
-    let cancelled = false
-    const loadRole = async () => {
-      try {
-        const ctx = await fetchNavContext()
-        if (!cancelled) setAuthState(ctx.role === 'admin' ? 'admin' : 'client')
-      } catch {
-        if (!cancelled) setAuthState('guest')
-      }
-    }
-    void loadRole()
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   // Load orders once we know the viewer is authenticated (admin or client).
   useEffect(() => {

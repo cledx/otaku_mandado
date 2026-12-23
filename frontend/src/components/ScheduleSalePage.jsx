@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { createSale, fetchNavContext, getAuthToken } from '../api'
+import { useState } from 'react'
+import { createSale } from '../api'
+import useAuthRole from '../hooks/useAuthRole'
 import PageBackground from './layout/PageBackground'
 import Navbar from './navbar/Navbar'
 
@@ -46,7 +47,7 @@ function buildStartTimeIso(startDate, timeOfDay) {
  */
 export default function ScheduleSalePage() {
   // 'loading' | 'guest' | 'client' | 'admin' — drives the access gate UI.
-  const [authState, setAuthState] = useState('loading')
+  const authState = useAuthRole()
   const [name, setName] = useState('')
   const [startDate, setStartDate] = useState(defaultStartDate)
   const [startTimeOfDay, setStartTimeOfDay] = useState('12:00')
@@ -54,27 +55,6 @@ export default function ScheduleSalePage() {
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
-  // Resolve whether the signed-in user is an admin before showing the form.
-  useEffect(() => {
-    if (!getAuthToken()) {
-      setAuthState('guest')
-      return
-    }
-
-    let cancelled = false
-    const load = async () => {
-      try {
-        const ctx = await fetchNavContext()
-        if (!cancelled) setAuthState(ctx.role === 'admin' ? 'admin' : 'client')
-      } catch {
-        if (!cancelled) setAuthState('guest')
-      }
-    }
-    void load()
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   /**
    * Validates local form fields, builds an ISO start_time, and creates the sale.

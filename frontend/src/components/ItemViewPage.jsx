@@ -54,10 +54,7 @@ export default function ItemViewPage({ saleId, itemId }) {
 
   // Detect admin role so we can request yen pricing and enable admin UI in the panel.
   useEffect(() => {
-    if (!getAuthToken()) {
-      setIsAdmin(false)
-      return
-    }
+    if (!getAuthToken()) return undefined // isAdmin starts false
 
     let cancelled = false
     const loadRole = async () => {
@@ -77,6 +74,7 @@ export default function ItemViewPage({ saleId, itemId }) {
   // Item page includes yen `price` only for admins; refetch once role is known.
   useEffect(() => {
     if (!isAdmin) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reload only sets state after the fetch resolves
     void reload()
   }, [isAdmin, reload])
 

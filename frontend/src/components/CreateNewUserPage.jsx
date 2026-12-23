@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { createAccount, fetchNavContext, getAuthToken } from '../api'
+import { useState } from 'react'
+import { createAccount } from '../api'
+import useAuthRole from '../hooks/useAuthRole'
 import AdminToolTitle from './AdminToolTitle'
 import PageBackground from './layout/PageBackground'
 import Navbar from './navbar/Navbar'
@@ -15,33 +16,13 @@ const inputClass =
  * default password of "password". Role dropdown: User (client) or Admin.
  */
 export default function CreateNewUserPage() {
-  const [authState, setAuthState] = useState('loading')
+  const authState = useAuthRole()
   const [email, setEmail] = useState('')
   const [role, setRole] = useState('client')
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    if (!getAuthToken()) {
-      setAuthState('guest')
-      return
-    }
-
-    let cancelled = false
-    const loadRole = async () => {
-      try {
-        const ctx = await fetchNavContext()
-        if (!cancelled) setAuthState(ctx.role === 'admin' ? 'admin' : 'client')
-      } catch {
-        if (!cancelled) setAuthState('guest')
-      }
-    }
-    void loadRole()
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const handleSubmit = async (event) => {
     event.preventDefault()

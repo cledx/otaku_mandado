@@ -1,18 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { updateItem } from '../../api'
-
-/** Formats mx_price (MXN, rounded on the server) for display. */
-export function formatMxPrice(mxPrice) {
-  if (mxPrice == null || mxPrice === '') return '$0'
-  const n = Number(mxPrice)
-  if (Number.isNaN(n)) return String(mxPrice)
-  return new Intl.NumberFormat('es-MX', {
-    style: 'currency',
-    currency: 'MXN',
-    maximumFractionDigits: 0,
-    minimumFractionDigits: 0,
-  }).format(n)
-}
+import { formatMxPrice } from '../../utils/formatMxPrice'
 
 /**
  * Customer-facing MXN price; admins click to edit underlying JPY `price` on the server.

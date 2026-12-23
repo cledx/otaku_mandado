@@ -8,7 +8,8 @@ import {
   openCloudinarySingleUpload,
 } from '../../utils/cloudinaryUpload'
 import ConfirmDialog from '../ui/ConfirmDialog'
-import EditablePrice, { formatMxPrice } from '../sale/EditablePrice'
+import EditablePrice from '../sale/EditablePrice'
+import { formatMxPrice } from '../../utils/formatMxPrice'
 
 const STATUSES = [
   { value: 'available', label: 'Available' },
@@ -93,9 +94,13 @@ export default function ItemDetailPanel({
 
   const cloudinaryConfigured = isCloudinaryConfigured()
 
+  // Reset the edit form whenever the parent passes a new item object (route
+  // change or a reload after saving). Keying the panel by item.id would miss
+  // the reload case, so this stays an effect.
   useEffect(() => {
     const ids = Array.isArray(item?.image) ? item.image : []
     const urls = Array.isArray(item?.image_urls) ? item.image_urls : []
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing form drafts from the item prop
     setDraft({
       name: item?.name ?? '',
       brand: item?.brand ?? '',
@@ -111,15 +116,13 @@ export default function ItemDetailPanel({
     setUploadError(null)
   }, [item])
 
+  // The script stays loaded once fetched; widgetUsable also requires admin + config.
+  const widgetUsable = isAdmin && cloudinaryConfigured && widgetReady
+
   useEffect(() => {
-    if (!isAdmin || !cloudinaryConfigured) {
-      setWidgetReady(false)
-      return
-    }
+    if (!isAdmin || !cloudinaryConfigured) return undefined
 
     let cancelled = false
-    setWidgetReady(false)
-
     loadCloudinaryWidgetScript()
       .then(() => {
         if (!cancelled) setWidgetReady(true)
@@ -143,7 +146,7 @@ export default function ItemDetailPanel({
       setUploadError('Cloudinary is not configured for this environment.')
       return
     }
-    if (!widgetReady) {
+    if (!widgetUsable) {
       setUploadError('Upload widget is still loading. Please wait a moment.')
       return
     }
@@ -289,7 +292,7 @@ export default function ItemDetailPanel({
 
   const uploadBusy = uploadingSlot !== null
   const actionBusy = saving || uploadBusy || duplicating || movingToShop
-  const replaceDisabled = !cloudinaryConfigured || !widgetReady || actionBusy
+  const replaceDisabled = !widgetUsable || actionBusy
 
   return (
     <>

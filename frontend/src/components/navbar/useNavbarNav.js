@@ -34,13 +34,12 @@ export default function useNavbarNav(signedIn) {
     }
   }, [])
 
+  // When signed out, links come out empty below (they require signedIn), so
+  // stale role/visibility state is never shown and needs no reset here.
   useEffect(() => {
-    if (!signedIn) {
-      setRole(null)
-      setVisibility({})
-      return
-    }
+    if (!signedIn) return undefined
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh sets state from the nav_context response
     void refresh()
     const id = window.setInterval(() => void refresh(), REFRESH_MS)
     return () => window.clearInterval(id)
