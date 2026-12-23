@@ -5,8 +5,6 @@ class CurrentUserController < ApplicationController
   before_action :authenticate_user!
 
   def show
-    render json: {
-      data: { id: current_user.id, email: current_user.email, role: current_user.role }
-    }, status: :ok
+    render json: { data: user_json(current_user) }, status: :ok
   end
 end

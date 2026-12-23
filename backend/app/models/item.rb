@@ -7,6 +7,9 @@ class Item < ApplicationRecord
   STATUSES = %w[reserved purchased available].freeze
   MAX_IMAGES = 2
 
+  # Set to keep mx_price as-is on save instead of reconverting from price.
+  attr_accessor :skip_mx_price_sync
+
   belongs_to :sale
   has_many :orders, dependent: :restrict_with_error
 
@@ -60,14 +63,14 @@ class Item < ApplicationRecord
       brand: brand,
       image: image,
       image_urls: image_urls,
-      mx_price: mx_price,
+      mx_price: mx_price&.to_f,
       description: description,
       status: status,
       deleted_at: deleted_at,
       created_at: created_at,
       updated_at: updated_at
     }
-    h[:price] = price if include_price
+    h[:price] = price&.to_f if include_price
     h
   end
 
@@ -75,6 +78,7 @@ class Item < ApplicationRecord
   # Preserves yen/MX prices as-is (skips rate conversion on create).
   def duplicate_as_available!
     copy = self.class.new(
+      skip_mx_price_sync: true,
       sale_id: sale_id,
       name: name,
       brand: brand,
@@ -84,7 +88,6 @@ class Item < ApplicationRecord
       image: Array(image).deep_dup,
       status: "available"
     )
-    copy.instance_variable_set(:@skip_mx_price_sync, true)
     copy.save!
     copy
   end
@@ -102,7 +105,7 @@ class Item < ApplicationRecord
   private
 
   def sync_mx_price_from_price?
-    return false if @skip_mx_price_sync
+    return false if skip_mx_price_sync
 
     will_save_change_to_price?
   end

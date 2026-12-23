@@ -1,14 +1,15 @@
 # frozen_string_literal: true
 
 module V1
-  # Clients see/modify only their own orders; admins act on every user's orders
-  # (View Orders page can advance fulfillment status).
+  # Clients see/cancel only their own orders; admins act on every user's orders
+  # and are the only ones who can change fulfillment status.
   class OrdersController < BaseController
+    before_action :require_admin!, only: :update
     before_action :set_order, only: %i[show edit update destroy]
 
     # Admins see every user's orders (View Orders page); clients see only their own.
     def index
-      include_user = current_user.role == "admin"
+      include_user = admin?
       scope =
         if include_user
           Order.kept.includes(:item, :user, :coupon_code).order(created_at: :desc)
@@ -34,11 +35,24 @@ module V1
       render json: { data: @order.to_api_hash(include_item: true) }
     end
 
+    # Reserves an item. The row lock serializes concurrent reservations of the
+    # same item: the second request waits, reloads the now-"reserved" item and
+    # is rejected by reservable_by?.
     def create
-      attrs = order_create_params
-      Item.kept.find(attrs[:item_id])
-      @order = current_user.orders.build(attrs)
-      if @order.save
+      item = Item.kept.find(order_create_params[:item_id])
+      @order = current_user.orders.build(item: item)
+
+      saved = Item.transaction do
+        item.lock!
+        if item.reservable_by?(user: current_user)
+          @order.save
+        else
+          @order.errors.add(:base, "This item is not available to reserve")
+          false
+        end
+      end
+
+      if saved
         render json: { data: @order.to_api_hash(include_item: true) }, status: :created
       else
         render json: { errors: @order.errors.full_messages }, status: :unprocessable_entity
@@ -47,8 +61,7 @@ module V1
 
     def update
       if @order.update(order_update_params)
-        include_user = current_user.role == "admin"
-        render json: { data: @order.to_api_hash(include_item: true, include_user: include_user) }
+        render json: { data: @order.to_api_hash(include_item: true, include_user: true) }
       else
         render json: { errors: @order.errors.full_messages }, status: :unprocessable_entity
       end
@@ -60,9 +73,10 @@ module V1
     end
 
     # Client-only: attach a coupon to every kept line for the given order_number.
-    # Rejects if a coupon is already present, the code is unknown, or it has expired.
+    # Rejects if the order is past pending (already paid), a coupon is already
+    # present, the code is unknown, or it has expired.
     def apply_coupon
-      if current_user.role == "admin"
+      if admin?
         return render json: { error: "forbidden" }, status: :forbidden
       end
 
@@ -76,6 +90,11 @@ module V1
       lines = current_user.orders.kept.where(order_number: order_number).includes(:coupon_code, :item)
       if lines.empty?
         return render json: { error: "not_found" }, status: :not_found
+      end
+
+      unless lines.all? { |line| line.status == "pending" }
+        return render json: { errors: ["Coupons can only be applied before payment"] },
+                      status: :unprocessable_entity
       end
 
       if lines.any? { |line| line.coupon_code_id.present? }
@@ -109,7 +128,7 @@ module V1
     private
 
     def set_order
-      scope = current_user.role == "admin" ? Order.kept : current_user.orders.kept
+      scope = admin? ? Order.kept : current_user.orders.kept
       @order = scope.includes(:coupon_code).find(params[:id])
     end
 

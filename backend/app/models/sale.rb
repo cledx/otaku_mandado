@@ -4,9 +4,14 @@
 class Sale < ApplicationRecord
   include SoftDeletable
 
+  # Default display name for the permanent catalog. The catalog itself is the
+  # kept sale with shop: true (at most one, enforced by a partial unique index);
+  # its name can be anything.
   SHOP_NAME = "Shop"
 
   has_many :items, dependent: :destroy
+
+  validate :shop_cannot_be_discarded
 
   after_update :discard_items_when_sale_discarded, if: :saved_change_to_deleted_at?
 
@@ -39,11 +44,7 @@ class Sale < ApplicationRecord
   end
 
   def self.shop
-    kept.find_by!(name: SHOP_NAME)
-  end
-
-  def shop?
-    name == SHOP_NAME
+    kept.find_by!(shop: true)
   end
 
   # Public drop page JSON (items + optional countdown timing).
@@ -105,16 +106,12 @@ class Sale < ApplicationRecord
 
   # Prefer the in-progress drop; otherwise the first sale whose start is after (now - 5 hours).
   def self.timed_drops
-    kept.where.not(name: SHOP_NAME)
+    kept.where(shop: false)
   end
 
   def self.next_for_landing
     sales = timed_drops.order(:start_time, :id).to_a
-    active = sales.find do |sale|
-      sa = sale.starts_at
-      ea = sale.ends_at
-      sa && ea && Time.current >= sa && Time.current < ea
-    end
+    active = sales.find { |sale| active_now?(sale) }
     return active if active
 
     threshold = 5.hours.ago
@@ -130,6 +127,7 @@ class Sale < ApplicationRecord
       start_time: start_time,
       duration: duration,
       name: name,
+      shop: shop?,
       deleted_at: deleted_at,
       created_at: created_at,
       updated_at: updated_at
@@ -141,6 +139,13 @@ class Sale < ApplicationRecord
   end
 
   private
+
+  # The Shop backs Browse Shop and move_to_shop; deleting it would break both.
+  def shop_cannot_be_discarded
+    return unless shop? && will_save_change_to_deleted_at? && deleted_at.present?
+
+    errors.add(:base, "The shop can't be deleted")
+  end
 
   # Cascade soft delete to items when the sale is discarded.
   def discard_items_when_sale_discarded

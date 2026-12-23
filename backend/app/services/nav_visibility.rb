@@ -12,6 +12,7 @@ class NavVisibility
     upcoming = upcoming_sale_record
     {
       role: @user.role,
+      must_change_password: @user.must_change_password,
       current_sale: current.present?,
       current_sale_id: current&.id,
       upcoming_sale: upcoming.present?,
@@ -32,13 +33,5 @@ class NavVisibility
     return nil unless Sale.ongoing.nil?
 
     Sale.next_scheduled
-  end
-
-  def current_sale?
-    current_sale_record.present?
-  end
-
-  def upcoming_sale?
-    upcoming_sale_record.present?
   end
 end

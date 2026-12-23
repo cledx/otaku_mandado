@@ -34,6 +34,7 @@ module V1
       user = User.new(account_create_params)
       user.password = DEFAULT_PASSWORD
       user.password_confirmation = DEFAULT_PASSWORD
+      user.must_change_password = true
 
       if user.save
         render json: {
@@ -53,12 +54,6 @@ module V1
 
     def account_create_params
       params.require(:account).permit(:email, :role)
-    end
-
-    def require_admin!
-      return if current_user&.role == "admin"
-
-      render json: { error: "forbidden" }, status: :forbidden
     end
   end
 end

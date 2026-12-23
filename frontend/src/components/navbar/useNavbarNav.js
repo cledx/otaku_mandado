@@ -3,6 +3,7 @@ import { fetchNavContext, getAuthToken } from '../../api'
 import { buildNavbarLinks } from './navLinks'
 
 const REFRESH_MS = 60_000
+const CHANGE_PASSWORD_HASH = '#change-password'
 
 export default function useNavbarNav(signedIn) {
   const [role, setRole] = useState(null)
@@ -17,6 +18,11 @@ export default function useNavbarNav(signedIn) {
 
     try {
       const data = await fetchNavContext()
+      // Accounts on the admin-issued default password must change it first;
+      // the API refuses everything else until they do.
+      if (data.must_change_password && window.location.hash !== CHANGE_PASSWORD_HASH) {
+        window.location.hash = CHANGE_PASSWORD_HASH
+      }
       setRole(data.role === 'admin' ? 'admin' : 'client')
       setVisibility({
         current_sale: Boolean(data.current_sale),

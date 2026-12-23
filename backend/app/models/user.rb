@@ -17,4 +17,15 @@ class User < ApplicationRecord
   validates :role, inclusion: { in: ROLES }
 
   has_many :orders, dependent: :destroy
+
+  # total_spent is a cache of the paid_amount of the user's kept orders. A single
+  # UPDATE keeps it correct when several lines of one order change at once.
+  def self.recalculate_total_spent!(user_id)
+    where(id: user_id).update_all(<<~SQL.squish)
+      total_spent = (
+        SELECT COALESCE(SUM(orders.paid_amount), 0) FROM orders
+        WHERE orders.user_id = users.id AND orders.deleted_at IS NULL
+      )
+    SQL
+  end
 end

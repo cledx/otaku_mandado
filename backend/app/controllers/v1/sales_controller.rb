@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 module V1
-  # CRUD for sales (admin). destroy sets deleted_at via SoftDeletable.
+  # CRUD for sales (admin only). destroy sets deleted_at via SoftDeletable.
   class SalesController < BaseController
+    before_action :require_admin!
     before_action :set_sale, only: %i[show edit update destroy]
 
     def show
@@ -33,6 +34,8 @@ module V1
     def destroy
       @sale.soft_discard!
       render json: { data: @sale.reload.to_api_hash(include_items: true) }
+    rescue ActiveRecord::RecordInvalid => e
+      render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
     end
 
     private

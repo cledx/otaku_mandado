@@ -68,7 +68,8 @@ function formatDate(iso) {
  * just that line, the header "Cancel order" button cancels the whole group.
  * Cancelling an order frees the item — it does NOT delete the item.
  *
- * Client-only (`showCouponField`): a coupon input sits beside the order number.
+ * Client-only (`showCouponField`): a coupon input sits beside the order number
+ * while every line is still pending (the server refuses coupons after payment).
  * Once a code is applied it is shown greyed out and locked (admins see the same
  * locked chip when a coupon is already on the order).
  *
@@ -132,7 +133,14 @@ export default function OrderGroupCard({
   }, 0)
   const discountPct = Number(existingCoupon?.discount)
   const hasDiscount = Number.isFinite(discountPct) && discountPct > 0
-  const discountedTotalMx = hasDiscount ? orderTotalMx * (1 - discountPct / 100) : null
+  // Server-computed per-line totals (after coupon, rounded to cents) so this
+  // matches what is recorded as paid and counted in the customer's total spent.
+  const discountedTotalMx = hasDiscount
+    ? lines.reduce((sum, line) => {
+        const numeric = Number(line.line_total)
+        return sum + (Number.isFinite(numeric) ? numeric : 0)
+      }, 0)
+    : null
   const orderTotalLabel = formatPriceMx(orderTotalMx)
   const discountedTotalLabel =
     discountedTotalMx != null ? formatPriceMx(discountedTotalMx) : null
@@ -220,7 +228,7 @@ export default function OrderGroupCard({
               ) : null}
             </div>
 
-            {existingCoupon || showCouponField ? (
+            {existingCoupon || (showCouponField && allLinesPending) ? (
               <div className="mt-2">
                 {existingCoupon ? (
                   <label className="flex flex-wrap items-center gap-2">
