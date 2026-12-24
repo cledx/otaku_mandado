@@ -1,5 +1,7 @@
 source "https://rubygems.org"
 
+ruby file: ".ruby-version"
+
 # Otaku Mandado backend — Rails API, Devise JWT, Cloudinary, RubyLLM.
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"

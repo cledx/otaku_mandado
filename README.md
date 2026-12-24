@@ -84,7 +84,7 @@ Prices are entered in JPY; on save, `Item#sync_mx_price_from_price` calls `Curre
 
 ### Backend (`backend/`)
 
-- **Ruby** 3.3.5, **Rails** 8.1 (API-only)
+- **Ruby** 3.3.14, **Rails** 8.1 (API-only)
 - **PostgreSQL** primary + Solid* secondary DBs (`solid_cache`, `solid_queue`, `solid_cable`)
 - **Devise** + **devise-jwt** (JTI-matcher revocation strategy)
 - **Cloudinary** for image storage and CDN
@@ -152,7 +152,7 @@ otaku_mandado/
 
 ## Prerequisites
 
-- **Ruby** 3.3.5 (matching `backend/.ruby-version`)
+- **Ruby** 3.3.14 (matching `backend/.ruby-version`)
 - **Bundler** (`gem install bundler`)
 - **Node.js** 20+ and **npm**
 - **PostgreSQL** 14+ running locally
@@ -453,7 +453,7 @@ npm run lint
 
 ## Deployment
 
-The backend ships with a production-grade [`Dockerfile`](backend/Dockerfile) (Ruby 3.3.5-slim base, jemalloc, libvips, Thruster + Puma) and a [Kamal](https://kamal-deploy.org) config under `backend/config/deploy.yml` / `backend/.kamal/`.
+The backend ships with a production-grade [`Dockerfile`](backend/Dockerfile) (Ruby 3.3.14-slim base, jemalloc, libvips, Thruster + Puma) and a [Kamal](https://kamal-deploy.org) config under `backend/config/deploy.yml` / `backend/.kamal/`.
 
 A typical Kamal flow:
 
