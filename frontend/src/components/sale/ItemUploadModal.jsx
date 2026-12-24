@@ -104,17 +104,10 @@ function ItemUploadDialog({ saleId, onClose, onItemsCreated }) {
     setProcessing(true)
     setError(null)
     try {
-      const { items: created, errors: itemErrors } = await createItemsFromPublicIds(
-        saleId,
-        publicIds,
-      )
+      // Items come back right away as "pending"; the sale page refreshes them
+      // while the server reads each photo in the background.
+      const { items: created } = await createItemsFromPublicIds(saleId, publicIds)
       onItemsCreated?.(Array.isArray(created) ? created : [])
-      if (itemErrors?.length) {
-        setError(
-          `Created ${created?.length ?? 0} item(s), but some images need review: ${JSON.stringify(itemErrors)}`,
-        )
-        return
-      }
       onClose()
     } catch (e) {
       setError(e.message)

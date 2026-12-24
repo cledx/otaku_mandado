@@ -2,7 +2,7 @@
 
 Otaku Mandado is a small e-commerce platform built around **timed Japanese-import drops** ("mandados") and a **persistent shop**, aimed at otaku buyers in Mexico. It is a two-service monorepo:
 
-- `backend/` — Rails 8.1 API-only app (PostgreSQL, Devise + JWT, Cloudinary, RubyLLM, SolidQueue / SolidCache / SolidCable).
+- `backend/` — Rails 8.1 API-only app (PostgreSQL, Devise + JWT, Cloudinary, Anthropic SDK, SolidQueue / SolidCache / SolidCable).
 - `frontend/` — React 19 SPA built with Vite 8 and Tailwind CSS v4.
 
 The two run side-by-side in development via the root [`Procfile`](Procfile).
@@ -46,7 +46,7 @@ The two run side-by-side in development via the root [`Procfile`](Procfile).
 - **Persistent Shop**: a single `Sale` flagged `shop: true` (at most one, enforced by a partial unique index; it can be renamed but not deleted) backs the always-on catalog featured in the landing carousel.
 - **Reservation-style orders**: placing an order flips an item from `available` → `reserved`; cancelling it flips it back if no other kept order holds it.
 - **Order grouping**: a client's pending orders share one human-readable `order_number` (`ORD-DDMMYY-{user_id}-{id}`) so a single checkout groups multiple line items.
-- **Auto-translated, auto-filled items**: admins drop images into a Cloudinary upload widget, and the server uses Anthropic Claude (via `ruby_llm`) to populate `name`, `brand`, and a Spanish `description`.
+- **Auto-translated, auto-filled items**: admins drop images into a Cloudinary upload widget, and a background job uses Anthropic Claude (official Ruby SDK) to populate `name`, `brand`, and a Spanish `description`.
 - **Yen-priced, peso-shown**: admins enter prices in JPY; the server converts to MXN with a 1-hour-cached Frankfurter exchange rate and stores both.
 - **Admin/client RBAC**: enforced server-side in controllers and via `Item#viewable_by?` / `Item#reservable_by?`.
 - **Soft deletes** everywhere via the shared `SoftDeletable` concern (`deleted_at` timestamp, `Model.kept`, `record.soft_discard!`).
@@ -70,11 +70,11 @@ The two run side-by-side in development via the root [`Procfile`](Procfile).
          │ vision URL
          │
    ┌──────────────────────────────────────────┐
-   │ Anthropic Claude (via ruby_llm + schema) │
+   │ Anthropic Claude (Ruby SDK, background)  │
    └──────────────────────────────────────────┘
 ```
 
-The frontend uploads images directly to Cloudinary using an unsigned preset. It then hands the resulting `public_id`s to the backend, which persists placeholder items and asks Claude to fill in `name` / `brand` / `description` from the Cloudinary URL.
+The frontend uploads images directly to Cloudinary using an unsigned preset. It then hands the resulting `public_id`s to the backend, which persists placeholder items and queues a job per item that asks Claude to fill in `name` / `brand` / `description` from the Cloudinary URL.
 
 Prices are entered in JPY; on save, `Item#sync_mx_price_from_price` calls `Currency::JpyToMxnConverter` (Frankfurter API, 1-hour `Rails.cache` TTL) and stores `mx_price`.
 
@@ -85,10 +85,10 @@ Prices are entered in JPY; on save, `Item#sync_mx_price_from_price` calls `Curre
 ### Backend (`backend/`)
 
 - **Ruby** 3.3.14, **Rails** 8.1 (API-only)
-- **PostgreSQL** primary + Solid* secondary DBs (`solid_cache`, `solid_queue`, `solid_cable`)
+- **PostgreSQL**; Solid Queue and Solid Cache tables live in the primary database in production
 - **Devise** + **devise-jwt** (JTI-matcher revocation strategy)
 - **Cloudinary** for image storage and CDN
-- **ruby_llm** + **ruby_llm-schema** for vision/structured-output LLM calls (Anthropic Claude Haiku 4.5 by default)
+- **anthropic** (official Ruby SDK) for vision + structured output with Claude Haiku 5.5, run by Solid Queue jobs inside Puma
 - **rack-cors** for cross-origin SPA requests
 - **dotenv-rails** in development/test
 - **Puma** behind **Thruster** in production
@@ -118,10 +118,10 @@ otaku_mandado/
 │   │   │   └── concerns/        # OptionalAuthentication
 │   │   ├── models/              # User, Sale, Item, Order + SoftDeletable concern
 │   │   └── services/
-│   │       ├── ai/              # ProcessImageMetadataService (LLM vision)
+│   │       ├── ai/              # ItemMetadataExtractor (Claude vision)
 │   │       ├── currency/        # JpyToMxnConverter (Frankfurter)
 │   │       └── nav_visibility.rb
-│   ├── config/                  # routes.rb, cors.rb, ruby_llm.rb, devise.rb, deploy.yml…
+│   ├── config/                  # routes.rb, cors.rb, devise.rb, puma.rb, deploy.yml…
 │   ├── db/
 │   │   ├── migrate/             # AR migrations
 │   │   ├── schema.rb            # users / sales / items / orders
@@ -188,7 +188,7 @@ Create the two `.env` files below. **Do not commit real keys.**
 **`backend/.env`**
 
 ```bash
-# Anthropic — used by ruby_llm for vision-based item metadata.
+# Anthropic — used by ItemMetadataJob for vision-based item metadata.
 # Get one at https://console.anthropic.com/
 ANTHROPIC_API_KEY=sk-ant-...
 
@@ -294,7 +294,7 @@ All endpoints are JSON. Authenticated routes require an `Authorization: Bearer <
 | POST   | `/v1/sales`                            | admin    | Create a timed drop.                                                                  |
 | PATCH  | `/v1/sales/:id`                        | admin    | Update name / `start_time` / `duration`.                                              |
 | DELETE | `/v1/sales/:id` (or member `delete`)   | admin    | Soft-delete a sale; cascades a soft-discard to its items.                             |
-| POST   | `/v1/sales/:sale_id/items`             | admin    | Body: `{ public_ids: [...] }`. Creates placeholder items, then runs AI metadata.      |
+| POST   | `/v1/sales/:sale_id/items`             | admin    | Body: `{ public_ids: [...] }` (max 50). Creates pending items and queues photo analysis. |
 | PATCH  | `/v1/sales/:sale_id/items/:id`         | admin    | Update an item; `price` is JPY (server recalculates `mx_price`).                      |
 | DELETE | `/v1/sales/:sale_id/items/:id`         | admin    | Soft-delete an item.                                                                  |
 | GET    | `/v1/orders`                           | any      | Clients: own orders. Admins: every user's orders (includes `user` field).             |
@@ -380,14 +380,15 @@ Inject a rate explicitly with `Currency::JpyToMxnConverter.convert_yen(amount, r
 
 ### AI-generated item metadata
 
-`Ai::ProcessImageMetadataService` runs in the `POST /v1/sales/:sale_id/items` action:
+`POST /v1/sales/:sale_id/items` responds immediately:
 
-1. Persist a placeholder `Item` for each incoming `public_id` so we have an id.
-2. For each item, send the Cloudinary URL to Anthropic Claude via `ruby_llm.chat.with_schema(ItemSchema)`.
-3. The schema asks for `name`, `brand`, Spanish `description`, and an `error`/`error_message` pair.
-4. Update the item with the structured response.
+1. It saves an `Item` per incoming `public_id` with `ai_status: "pending"` and queues one `ItemMetadataJob` per item.
+2. Each job sends that item's Cloudinary URL to Claude in its own request (`Ai::ItemMetadataExtractor`, model `claude-haiku-5-5`, low effort, structured output via an `Anthropic::BaseModel` schema: `name`, `brand`, Spanish `description`, `error`/`error_message`).
+3. The job fills in the item and sets `ai_status` to `"done"`, or `"failed"` with `ai_error` (refusal, unreadable photo, or Claude unavailable after retries with backoff). An answer of "N/A" is stored as blank.
 
-The default model is `claude-haiku-4-5` (`backend/config/initializers/ruby_llm.rb`). Errors per image are returned in the response under `errors`.
+Public sale pages hide pending items; the admin sale page shows them as "Analyzing photo…" and refreshes every few seconds until they finish.
+
+Jobs run inside Puma: `backend/Procfile` sets `SOLID_QUEUE_IN_PUMA=1` and `config/puma.rb` starts Solid Queue in async mode (threads, not forked processes), so no separate worker dyno is needed. In development the default in-process adapter runs them.
 
 ### Authentication and roles
 
@@ -500,7 +501,8 @@ Backend config vars: `DEVISE_JWT_SECRET_KEY`, `ANTHROPIC_API_KEY`, `CLOUDINARY_U
 ## Troubleshooting
 
 - **`Item save fails with "could not convert to Mexican pesos"`** — `Currency::JpyToMxnConverter` couldn't reach Frankfurter. Check network egress, or pass an explicit rate in tests.
-- **AI metadata says "Invalid LLM response format"** — usually a missing/invalid `ANTHROPIC_API_KEY`, or the upstream model returned non-structured content. Items still save with empty `name`/`brand`/`description`; admins can edit them by hand.
+- **Uploaded items show "Couldn't read this photo"** — the item's `ai_error` says why: a missing/invalid `ANTHROPIC_API_KEY` shows as "Claude rejected the request (401)"; others are refusals, unreadable photos, or Claude being unavailable after retries. The item is saved either way; admins can fill it in by hand.
+- **Uploaded items stay "Analyzing…"** — jobs aren't running. On Heroku, check the `web` process line in `backend/Procfile` still sets `SOLID_QUEUE_IN_PUMA=1`, and that the logs show `SolidQueue … Started Supervisor(async)`.
 - **Cloudinary uploads return 401** — make sure `VITE_CLOUDINARY_UPLOAD_PRESET` is configured as **unsigned** in your Cloudinary dashboard.
 - **CORS errors from the SPA** — set `FRONTEND_ORIGINS` to your SPA origin(s). The default allows `http://localhost:5173` and `http://localhost:3000`.
 - **Devise sign-out returns 401** — the JWT was already revoked or expired. Clearing `localStorage.auth_token` and re-logging in resets the client.

@@ -47,8 +47,9 @@ Rails.application.configure do
   config.cache_store = :solid_cache_store
 
   # Replace the default in-process and non-durable queuing backend for Active Job.
+  # Solid Queue's tables live in the primary database (see CreateSolidQueueTables);
+  # jobs run inside Puma (Procfile sets SOLID_QUEUE_IN_PUMA, config/puma.rb).
   config.active_job.queue_adapter = :solid_queue
-  config.solid_queue.connects_to = { database: { writing: :queue } }
 
   # Ignore bad email addresses and do not raise email delivery errors.
   # Set this to true and configure the email server for immediate delivery to raise delivery errors.

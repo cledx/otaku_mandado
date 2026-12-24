@@ -292,6 +292,10 @@ export default function SalePage({ saleId, mode = 'id' }) {
     }
   }, [mode])
 
+  // New uploads are analyzed in the background; refresh quickly until they're done.
+  const hasPendingItems = Boolean(payload?.sale?.items?.some((item) => item.ai_status === 'pending'))
+  const pollMs = hasPendingItems ? 4_000 : 60_000
+
   /**
    * For admins, replace public sale_pages items with the full GET /sales/:id list
    * (includes yen price). Non-admins keep the public payload unchanged.
@@ -337,15 +341,15 @@ export default function SalePage({ saleId, mode = 'id' }) {
     }
 
     void load()
-    const id = window.setInterval(() => void load(), 60_000)
+    const id = window.setInterval(() => void load(), pollMs)
     return () => {
       cancelled = true
       window.clearInterval(id)
     }
-  }, [isShop, isAdmin, mergeAdminItems])
+  }, [isShop, isAdmin, mergeAdminItems, pollMs])
 
   // Timed drops: public sale_pages for timing; admins merge yen-priced items.
-  // Re-runs when resolvedId or isAdmin changes; polls every 60s.
+  // Re-runs when resolvedId or isAdmin changes; polls every 60s (4s while items are being analyzed).
   useEffect(() => {
     if (isShop || !resolvedId) return
 
@@ -369,12 +373,12 @@ export default function SalePage({ saleId, mode = 'id' }) {
     }
 
     void load()
-    const id = window.setInterval(() => void load(), 60_000)
+    const id = window.setInterval(() => void load(), pollMs)
     return () => {
       cancelled = true
       window.clearInterval(id)
     }
-  }, [isShop, resolvedId, isAdmin, mergeAdminItems])
+  }, [isShop, resolvedId, isAdmin, mergeAdminItems, pollMs])
 
   // Tick every second so the countdown stays in sync with the landing page.
   useEffect(() => {
