@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchAccounts, fetchNavContext, getAuthToken } from '../api'
+import { fetchAccounts } from '../api'
+import useAuthRole from '../hooks/useAuthRole'
 import AccountCard from './accounts/AccountCard'
 import PageBackground from './layout/PageBackground'
 import Navbar from './navbar/Navbar'
@@ -23,32 +24,11 @@ const ACCOUNTS_BACKGROUND = '/assets/backgrounds/sales.png'
  */
 export default function AccountsPage() {
   // 'loading' | 'guest' | 'client' | 'admin'
-  const [authState, setAuthState] = useState('loading')
+  const authState = useAuthRole()
   // null = still loading accounts; [] = loaded empty; otherwise the API list.
   const [accounts, setAccounts] = useState(null)
   const [loadError, setLoadError] = useState(null)
 
-  // Resolve role before attempting the admin-only accounts endpoint.
-  useEffect(() => {
-    if (!getAuthToken()) {
-      setAuthState('guest')
-      return
-    }
-
-    let cancelled = false
-    const loadRole = async () => {
-      try {
-        const ctx = await fetchNavContext()
-        if (!cancelled) setAuthState(ctx.role === 'admin' ? 'admin' : 'client')
-      } catch {
-        if (!cancelled) setAuthState('guest')
-      }
-    }
-    void loadRole()
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   // Load accounts only after we know the viewer is an admin.
   useEffect(() => {

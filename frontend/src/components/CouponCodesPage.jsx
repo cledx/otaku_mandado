@@ -3,10 +3,9 @@ import {
   createCouponCode,
   deleteCouponCode,
   fetchCouponCodes,
-  fetchNavContext,
-  getAuthToken,
   updateCouponCode,
 } from '../api'
+import useAuthRole from '../hooks/useAuthRole'
 import AdminToolTitle from './AdminToolTitle'
 import PageBackground from './layout/PageBackground'
 import Navbar from './navbar/Navbar'
@@ -69,7 +68,7 @@ function isExpired(iso) {
  * Coupon Codes tool (`#coupon-codes`) — create, edit, delete, and list codes.
  */
 export default function CouponCodesPage() {
-  const [authState, setAuthState] = useState('loading')
+  const authState = useAuthRole()
   const [coupons, setCoupons] = useState(null)
   const [loadError, setLoadError] = useState(null)
 
@@ -84,26 +83,6 @@ export default function CouponCodesPage() {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
 
-  useEffect(() => {
-    if (!getAuthToken()) {
-      setAuthState('guest')
-      return
-    }
-
-    let cancelled = false
-    const loadRole = async () => {
-      try {
-        const ctx = await fetchNavContext()
-        if (!cancelled) setAuthState(ctx.role === 'admin' ? 'admin' : 'client')
-      } catch {
-        if (!cancelled) setAuthState('guest')
-      }
-    }
-    void loadRole()
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const loadCoupons = useCallback(async () => {
     try {
@@ -118,6 +97,7 @@ export default function CouponCodesPage() {
 
   useEffect(() => {
     if (authState !== 'admin') return undefined
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loadCoupons only sets state after the fetch resolves
     void loadCoupons()
     return undefined
   }, [authState, loadCoupons])

@@ -67,7 +67,13 @@ module V1
       end
     end
 
+    # Clients may only cancel lines that are still pending; once an admin moves
+    # an order into payment/fulfillment, only an admin can cancel it.
     def destroy
+      if !admin? && @order.status != "pending"
+        return render json: { errors: [ "Only pending orders can be cancelled" ] }, status: :unprocessable_entity
+      end
+
       @order.soft_discard!
       render json: { data: @order.reload.to_api_hash(include_item: true) }
     end
@@ -83,7 +89,7 @@ module V1
       order_number = params[:order_number].to_s.strip
       code = params[:code].to_s.strip.upcase
       if order_number.blank? || code.blank?
-        return render json: { errors: ["Order number and coupon code are required"] },
+        return render json: { errors: [ "Order number and coupon code are required" ] },
                       status: :unprocessable_entity
       end
 
@@ -93,22 +99,22 @@ module V1
       end
 
       unless lines.all? { |line| line.status == "pending" }
-        return render json: { errors: ["Coupons can only be applied before payment"] },
+        return render json: { errors: [ "Coupons can only be applied before payment" ] },
                       status: :unprocessable_entity
       end
 
       if lines.any? { |line| line.coupon_code_id.present? }
-        return render json: { errors: ["A coupon code has already been applied to this order"] },
+        return render json: { errors: [ "A coupon code has already been applied to this order" ] },
                       status: :unprocessable_entity
       end
 
       coupon = CouponCode.kept.find_by(code: code)
       unless coupon
-        return render json: { errors: ["Invalid coupon code"] }, status: :unprocessable_entity
+        return render json: { errors: [ "Invalid coupon code" ] }, status: :unprocessable_entity
       end
 
       if coupon.expiry.present? && coupon.expiry < Time.current
-        return render json: { errors: ["This coupon code has expired"] }, status: :unprocessable_entity
+        return render json: { errors: [ "This coupon code has expired" ] }, status: :unprocessable_entity
       end
 
       Order.transaction do

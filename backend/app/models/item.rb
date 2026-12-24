@@ -5,6 +5,8 @@ class Item < ApplicationRecord
   include SoftDeletable
 
   STATUSES = %w[reserved purchased available].freeze
+  # Background photo analysis (ItemMetadataJob); nil when never requested.
+  AI_STATUSES = %w[pending done failed].freeze
   MAX_IMAGES = 2
 
   # Set to keep mx_price as-is on save instead of reconverting from price.
@@ -14,6 +16,7 @@ class Item < ApplicationRecord
   has_many :orders, dependent: :restrict_with_error
 
   validates :status, inclusion: { in: STATUSES }
+  validates :ai_status, inclusion: { in: AI_STATUSES }, allow_nil: true
   before_validation :normalize_image_public_ids
   before_save :sync_mx_price_from_price, if: :sync_mx_price_from_price?
   validate :validate_image_public_ids
@@ -66,6 +69,8 @@ class Item < ApplicationRecord
       mx_price: mx_price&.to_f,
       description: description,
       status: status,
+      ai_status: ai_status,
+      ai_error: ai_error,
       deleted_at: deleted_at,
       created_at: created_at,
       updated_at: updated_at

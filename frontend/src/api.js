@@ -214,7 +214,11 @@ export function moveItemToShop(saleId, itemId) {
   })
 }
 
-/** Creates items from Cloudinary public_ids (runs AI metadata on the server). */
+/**
+ * Creates one item per Cloudinary public_id. Items return immediately with
+ * `ai_status: "pending"`; the server fills in name, brand and description in
+ * the background (then `ai_status` becomes "done" or "failed" with `ai_error`).
+ */
 export async function createItemsFromPublicIds(saleId, publicIds) {
   const token = getAuthToken()
   if (!token) throw new Error('Not signed in')

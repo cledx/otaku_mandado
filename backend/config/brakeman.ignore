@@ -1,0 +1,14 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "Mass Assignment",
+      "fingerprint": "914743a10528a93d4bc354942f76e3471f8548b9de0a1423df3c1b8a59448ceb",
+      "check_name": "PermitAttributes",
+      "message": "Potentially dangerous key allowed for mass assignment",
+      "file": "app/controllers/v1/accounts_controller.rb",
+      "code": "params.require(:account).permit(:email, :role)",
+      "note": "Intentional: AccountsController is admin-only (require_admin!) and admins choose the new account's role. Public sign-up (Users::RegistrationsController) does not permit :role."
+    }
+  ],
+  "brakeman_version": "8.1.1"
+}

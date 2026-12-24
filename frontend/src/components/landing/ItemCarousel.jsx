@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { formatMxPrice } from '../sale/EditablePrice'
+import { formatMxPrice } from '../../utils/formatMxPrice'
 
 const ROTATE_MS = 5_000
 

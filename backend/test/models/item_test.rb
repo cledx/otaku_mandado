@@ -56,7 +56,7 @@ class ItemTest < ActiveSupport::TestCase
         description: "Nendoroid",
         price: 1000,
         status: "purchased",
-        image: ["sale/front", "sale/back"]
+        image: [ "sale/front", "sale/back" ]
       )
     end
 
@@ -69,7 +69,7 @@ class ItemTest < ActiveSupport::TestCase
     assert_equal "Nendoroid", copy.description
     assert_equal 1000, copy.price
     assert_equal 150, copy.mx_price
-    assert_equal ["sale/front", "sale/back"], copy.image
+    assert_equal [ "sale/front", "sale/back" ], copy.image
     assert_equal "available", copy.status
     assert_equal "purchased", item.reload.status
   end

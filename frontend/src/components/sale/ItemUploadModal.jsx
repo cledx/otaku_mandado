@@ -8,8 +8,14 @@ import {
 
 /**
  * Admin modal: bulk upload to Cloudinary, then POST public_ids to item create.
+ * The dialog body mounts on open, so every open starts with fresh state.
  */
-export default function ItemUploadModal({ open, saleId, onClose, onItemsCreated }) {
+export default function ItemUploadModal({ open, ...props }) {
+  if (!open) return null
+  return <ItemUploadDialog {...props} />
+}
+
+function ItemUploadDialog({ saleId, onClose, onItemsCreated }) {
   const titleId = useId()
   const [publicIds, setPublicIds] = useState([])
   const [queueEnded, setQueueEnded] = useState(false)
@@ -23,14 +29,9 @@ export default function ItemUploadModal({ open, saleId, onClose, onItemsCreated 
 
   // Preload widget while modal is open so .open() runs in the same click gesture as the button.
   useEffect(() => {
-    if (!open || !configured) {
-      setWidgetReady(false)
-      return
-    }
+    if (!configured) return undefined
 
     let cancelled = false
-    setWidgetReady(false)
-
     loadCloudinaryWidgetScript()
       .then(() => {
         if (!cancelled) setWidgetReady(true)
@@ -42,11 +43,9 @@ export default function ItemUploadModal({ open, saleId, onClose, onItemsCreated 
     return () => {
       cancelled = true
     }
-  }, [open, configured])
+  }, [configured])
 
   useEffect(() => {
-    if (!open) return
-
     const onKeyDown = (e) => {
       if (e.key === 'Escape' && !processing && !widgetOpen) onClose()
     }
@@ -58,19 +57,7 @@ export default function ItemUploadModal({ open, saleId, onClose, onItemsCreated 
       document.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = prevOverflow
     }
-  }, [open, onClose, processing, widgetOpen])
-
-  useEffect(() => {
-    if (!open) {
-      setPublicIds([])
-      setQueueEnded(false)
-      setWidgetOpen(false)
-      setWidgetReady(false)
-      setProcessing(false)
-      setError(null)
-      widgetRef.current = null
-    }
-  }, [open])
+  }, [onClose, processing, widgetOpen])
 
   const addPublicId = useCallback((id) => {
     setPublicIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
@@ -117,17 +104,10 @@ export default function ItemUploadModal({ open, saleId, onClose, onItemsCreated 
     setProcessing(true)
     setError(null)
     try {
-      const { items: created, errors: itemErrors } = await createItemsFromPublicIds(
-        saleId,
-        publicIds,
-      )
+      // Items come back right away as "pending"; the sale page refreshes them
+      // while the server reads each photo in the background.
+      const { items: created } = await createItemsFromPublicIds(saleId, publicIds)
       onItemsCreated?.(Array.isArray(created) ? created : [])
-      if (itemErrors?.length) {
-        setError(
-          `Created ${created?.length ?? 0} item(s), but some images need review: ${JSON.stringify(itemErrors)}`,
-        )
-        return
-      }
       onClose()
     } catch (e) {
       setError(e.message)
@@ -135,8 +115,6 @@ export default function ItemUploadModal({ open, saleId, onClose, onItemsCreated 
       setProcessing(false)
     }
   }
-
-  if (!open) return null
 
   const canCreate = publicIds.length > 0 && (queueEnded || !widgetOpen) && !processing
   const chooseLabel = !widgetReady

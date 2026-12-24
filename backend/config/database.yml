@@ -88,14 +88,12 @@ production:
   primary: &primary_production
     <<: *default
     url: <%= ENV["DATABASE_URL"] %>
+    # Puma threads plus Solid Queue's async worker/dispatcher threads share this pool.
+    max_connections: <%= ENV.fetch("DB_POOL") { 10 } %>
   cache:
     <<: *primary_production
     url: <%= ENV["DATABASE_URL"] %>
     migrations_paths: db/cache_migrate
-  queue:
-    <<: *primary_production
-    url: <%= ENV["DATABASE_URL"] %>
-    migrations_paths: db/queue_migrate
   cable:
     <<: *primary_production
     url: <%= ENV["DATABASE_URL"] %>

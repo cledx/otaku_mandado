@@ -48,8 +48,11 @@ class Sale < ApplicationRecord
   end
 
   # Public drop page JSON (items + optional countdown timing).
+  # Items still being analyzed (blank name and description) are left out.
   def sale_page_data(include_price: false, time: Time.current)
-    timing_payload(time).merge(sale: to_api_hash(include_items: true, include_price: include_price))
+    timing_payload(time).merge(
+      sale: to_api_hash(include_items: true, include_price: include_price, hide_pending: true)
+    )
   end
 
   # Shared JSON timing block for landing_sale and sale_pages API responses.
@@ -121,7 +124,7 @@ class Sale < ApplicationRecord
     end
   end
 
-  def to_api_hash(include_items: false, include_price: true)
+  def to_api_hash(include_items: false, include_price: true, hide_pending: false)
     h = {
       id: id,
       start_time: start_time,
@@ -133,7 +136,9 @@ class Sale < ApplicationRecord
       updated_at: updated_at
     }
     if include_items
-      h[:items] = items.kept.order(:id).map { |item| item.to_api_hash(include_price: include_price) }
+      scope = items.kept.order(:id)
+      scope = scope.where("ai_status IS NULL OR ai_status <> ?", "pending") if hide_pending
+      h[:items] = scope.map { |item| item.to_api_hash(include_price: include_price) }
     end
     h
   end

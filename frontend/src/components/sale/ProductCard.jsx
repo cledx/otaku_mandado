@@ -66,6 +66,8 @@ export default function ProductCard({ item, admin = false, saleId, onDeleted, on
   const [deleteError, setDeleteError] = useState(null)
 
   const showDelete = admin && saleId != null
+  // Uploaded photos are analyzed in the background (ItemMetadataJob on the server).
+  const analyzing = item.ai_status === 'pending'
   const saleKey = item.sale_id ?? saleId
   const canNavigate = saleKey != null && item.id != null
 
@@ -139,8 +141,14 @@ export default function ProductCard({ item, admin = false, saleId, onDeleted, on
         </div>
 
         <h2 className="mt-3 truncate text-base font-medium text-brand-shadow">
-          {item.name || 'Untitled'}
+          {analyzing ? 'Analyzing photo…' : item.name || 'Untitled'}
         </h2>
+        {admin && item.ai_status === 'failed' ? (
+          <p className="mt-0.5 text-xs text-brand-dusty" role="status">
+            Couldn&apos;t read this photo{item.ai_error ? `: ${item.ai_error}` : ''}. Fill in the
+            details by hand.
+          </p>
+        ) : null}
         {item.brand ? (
           <p className="mt-0.5 truncate text-sm text-brand-shadow/65">{item.brand}</p>
         ) : null}
@@ -151,7 +159,7 @@ export default function ProductCard({ item, admin = false, saleId, onDeleted, on
           <EditablePrice item={item} admin={admin} saleId={saleId} onUpdated={onUpdated} />
         </div>
         <p className="mt-1 line-clamp-3 text-sm text-brand-shadow/75">
-          {item.description || 'No description yet.'}
+          {analyzing ? 'Claude is reading this photo…' : item.description || 'No description yet.'}
         </p>
         {deleteError && !confirmOpen ? (
           <p className="mt-2 text-xs text-brand-dusty">{deleteError}</p>

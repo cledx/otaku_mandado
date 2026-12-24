@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 module V1
-  # Nested under /v1/sales/:sale_id/items. create runs AI metadata extraction from Cloudinary ids.
+  # Nested under /v1/sales/:sale_id/items. create saves one item per uploaded photo
+  # and queues ItemMetadataJob to fill in its details in the background.
   # Admin only; the public item view is served by ItemPagesController.
   class ItemsController < BaseController
     before_action :require_admin!
@@ -16,21 +17,31 @@ module V1
       render json: { data: @item.to_api_hash }
     end
 
-    # POST body: { "public_ids": ["folder/asset", ...] } — Cloudinary public_ids only (no URLs).
-    def create
-      result = Ai::ProcessImageMetadataService.new(
-        sale: @sale,
-        metadata: public_ids_metadata
-      ).call
+    MAX_UPLOAD = 50
 
-      if result.items.empty?
-        render json: { errors: result.errors }, status: :unprocessable_entity
-        return
+    # POST body: { "public_ids": ["folder/asset", ...] } — Cloudinary public_ids only (no URLs).
+    # Responds right away with the new items (ai_status "pending"); their name,
+    # brand and description arrive when ItemMetadataJob finishes.
+    def create
+      public_ids = upload_public_ids
+      if public_ids.empty?
+        return render json: { errors: [ "Upload at least one photo" ] }, status: :unprocessable_entity
+      end
+      if public_ids.size > MAX_UPLOAD
+        return render json: { errors: [ "Upload at most #{MAX_UPLOAD} photos at a time" ] },
+                      status: :unprocessable_entity
       end
 
-      payload = { data: result.items.map(&:to_api_hash) }
-      payload[:errors] = result.errors if result.errors.present?
-      render json: payload, status: :created
+      items = Item.transaction do
+        public_ids.map do |public_id|
+          @sale.items.create!(status: "available", image: [ public_id ], ai_status: "pending")
+        end
+      end
+      items.each { |item| ItemMetadataJob.perform_later(item.id) }
+
+      render json: { data: items.map(&:to_api_hash) }, status: :created
+    rescue ActiveRecord::RecordInvalid => e
+      render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
     end
 
     def update
@@ -59,11 +70,11 @@ module V1
       @item.move_to_shop!
       render json: { data: @item.to_api_hash }
     rescue Item::AlreadyInShopError => e
-      render json: { errors: [e.message] }, status: :unprocessable_entity
+      render json: { errors: [ e.message ] }, status: :unprocessable_entity
     rescue ActiveRecord::RecordInvalid => e
       render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
     rescue ActiveRecord::RecordNotFound
-      render json: { errors: ["Shop catalog not found"] }, status: :unprocessable_entity
+      render json: { errors: [ "Shop catalog not found" ] }, status: :unprocessable_entity
     end
 
     private
@@ -76,11 +87,9 @@ module V1
       @item = @sale.items.kept.find(params[:id])
     end
 
-    def public_ids_metadata
+    def upload_public_ids
       permitted = params.permit(public_ids: [])
-      {
-        public_ids: Array(permitted[:public_ids]).filter_map { |id| id.to_s.strip.presence }.uniq
-      }
+      Array(permitted[:public_ids]).filter_map { |id| id.to_s.strip.presence }.uniq
     end
 
     def item_params

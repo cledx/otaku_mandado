@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   fetchNavContext,
   fetchSale,
@@ -114,10 +114,7 @@ export default function SalePage({ saleId, mode = 'id' }) {
 
   // Show delete / upload / timer controls when the signed-in user is an admin.
   useEffect(() => {
-    if (!getAuthToken()) {
-      setIsAdmin(false)
-      return
-    }
+    if (!getAuthToken()) return undefined // isAdmin starts false
 
     let cancelled = false
     const loadRole = async () => {
@@ -199,7 +196,6 @@ export default function SalePage({ saleId, mode = 'id' }) {
     }
   }
 
-  const handleStartNow = () => rescheduleStart(Date.now())
 
   /** Seeds the Edit Timer drafts from the current payload and opens the modal. */
   const openTimeEditor = () => {
@@ -296,21 +292,28 @@ export default function SalePage({ saleId, mode = 'id' }) {
     }
   }, [mode])
 
+  // New uploads are analyzed in the background; refresh quickly until they're done.
+  const hasPendingItems = Boolean(payload?.sale?.items?.some((item) => item.ai_status === 'pending'))
+  const pollMs = hasPendingItems ? 4_000 : 60_000
+
   /**
    * For admins, replace public sale_pages items with the full GET /sales/:id list
    * (includes yen price). Non-admins keep the public payload unchanged.
    */
-  const mergeAdminItems = async (pageData, saleIdForAdmin) => {
-    if (!isAdmin || !getAuthToken()) return pageData
-    const sale = await fetchSale(saleIdForAdmin)
-    return {
-      ...pageData,
-      sale: {
-        ...pageData.sale,
-        items: sale.items ?? [],
-      },
-    }
-  }
+  const mergeAdminItems = useCallback(
+    async (pageData, saleIdForAdmin) => {
+      if (!isAdmin || !getAuthToken()) return pageData
+      const sale = await fetchSale(saleIdForAdmin)
+      return {
+        ...pageData,
+        sale: {
+          ...pageData.sale,
+          items: sale.items ?? [],
+        },
+      }
+    },
+    [isAdmin],
+  )
 
   // #browse-shop: persistent catalog (no countdown). Poll every 60s.
   useEffect(() => {
@@ -338,15 +341,15 @@ export default function SalePage({ saleId, mode = 'id' }) {
     }
 
     void load()
-    const id = window.setInterval(() => void load(), 60_000)
+    const id = window.setInterval(() => void load(), pollMs)
     return () => {
       cancelled = true
       window.clearInterval(id)
     }
-  }, [isShop, isAdmin])
+  }, [isShop, isAdmin, mergeAdminItems, pollMs])
 
   // Timed drops: public sale_pages for timing; admins merge yen-priced items.
-  // Re-runs when resolvedId or isAdmin changes; polls every 60s.
+  // Re-runs when resolvedId or isAdmin changes; polls every 60s (4s while items are being analyzed).
   useEffect(() => {
     if (isShop || !resolvedId) return
 
@@ -370,12 +373,12 @@ export default function SalePage({ saleId, mode = 'id' }) {
     }
 
     void load()
-    const id = window.setInterval(() => void load(), 60_000)
+    const id = window.setInterval(() => void load(), pollMs)
     return () => {
       cancelled = true
       window.clearInterval(id)
     }
-  }, [isShop, resolvedId, isAdmin])
+  }, [isShop, resolvedId, isAdmin, mergeAdminItems, pollMs])
 
   // Tick every second so the countdown stays in sync with the landing page.
   useEffect(() => {
@@ -445,7 +448,7 @@ export default function SalePage({ saleId, mode = 'id' }) {
                   {isUpcomingPage ? (
                     <button
                       type="button"
-                      onClick={() => void handleStartNow()}
+                      onClick={() => void rescheduleStart(Date.now())}
                       disabled={reschedulingStart}
                       className="rounded-full border border-brand-dusty bg-brand-lavender px-6 py-2.5 text-sm font-semibold text-brand-shadow shadow-sm transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
                     >
